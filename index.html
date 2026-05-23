@@ -3,223 +3,507 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Mini Geometry Dash</title>
+<title>Mini Geometry Dash Ultimate</title>
+
 <style>
-    body {
-        margin: 0;
-        overflow: hidden;
-        background: #111;
-        font-family: Arial, sans-serif;
-        color: white;
-    }
+body{
+    margin:0;
+    overflow:hidden;
+    background:#111;
+    font-family:Arial,sans-serif;
+    color:white;
+}
 
-    canvas {
-        display: block;
-        margin: 0 auto;
-        background: linear-gradient(#1e1e3f, #111);
-        border: 3px solid #444;
-    }
+canvas{
+    display:block;
+    margin:auto;
+    background:linear-gradient(#1a1a44,#111);
+    border:3px solid #444;
+}
 
-    #ui {
-        position: absolute;
-        top: 10px;
-        left: 50%;
-        transform: translateX(-50%);
-        text-align: center;
-        font-size: 20px;
-    }
+#ui{
+    position:absolute;
+    width:100%;
+    top:10px;
+    text-align:center;
+}
 
-    #help {
-        font-size: 14px;
-        opacity: 0.8;
-    }
+#help{
+    opacity:0.8;
+}
 </style>
 </head>
+
 <body>
 
 <div id="ui">
-    <div>🎮 Mini Geometry Dash</div>
+    <h2>🎮 Mini Geometry Dash Ultimate</h2>
     <div id="score">점수: 0</div>
-    <div id="help">스페이스바 / 클릭 = 점프</div>
+    <div id="mode">모드: 큐브</div>
+    <div id="gravity">중력: 아래 ↓</div>
+    <div id="help">스페이스 / 클릭 = 점프</div>
 </div>
 
-<canvas id="game" width="900" height="450"></canvas>
+<canvas id="game" width="1000" height="500"></canvas>
 
 <script>
+
 const canvas = document.getElementById("game");
 const ctx = canvas.getContext("2d");
+
+const groundY = 420;
 
 let score = 0;
 let gameOver = false;
 
 const player = {
-    x: 100,
-    y: 330,
-    w: 40,
-    h: 40,
-    vy: 0,
-    gravity: 0.8,
-    jump: -14,
-    grounded: true,
-    rotation: 0
+    x:120,
+    y:groundY-40,
+    w:40,
+    h:40,
+    vy:0,
+    gravity:0.8,
+    jumpPower:-15,
+    grounded:true,
+    rotation:0,
+    gravityDir:1,
+    mode:"cube" // cube or ball
 };
 
-const groundY = 370;
-
 const obstacles = [];
+const portals = [];
 
-function spawnObstacle() {
-    const size = 30 + Math.random() * 25;
+function jump(){
+
+    if(gameOver){
+        restart();
+        return;
+    }
+
+    if(player.mode==="cube"){
+
+        if(player.grounded){
+            player.vy = player.jumpPower * player.gravityDir;
+            player.grounded = false;
+        }
+
+    }else{
+
+        // ball mode flips gravity
+        invertGravity();
+    }
+}
+
+document.addEventListener("keydown",e=>{
+    if(e.code==="Space") jump();
+});
+
+document.addEventListener("mousedown",jump);
+
+function createSpikeStack(){
+
+    const layers = 1 + Math.floor(Math.random()*3);
+
+    const size = 34;
+
+    const upside = Math.random() < 0.5;
 
     obstacles.push({
-        x: canvas.width,
-        y: groundY - size,
-        w: size,
-        h: size,
-        speed: 6 + score * 0.02
+        x:canvas.width,
+        layers:layers,
+        size:size,
+        upside:upside,
+        speed:7 + score*0.01
     });
 }
 
-setInterval(() => {
-    if (!gameOver) spawnObstacle();
-}, 1400);
+function createPortal(){
 
-function jump() {
-    if (player.grounded && !gameOver) {
-        player.vy = player.jump;
-        player.grounded = false;
-    }
+    const types = ["gravity","ball"];
 
-    if (gameOver) {
-        restart();
-    }
+    const type = types[Math.floor(Math.random()*types.length)];
+
+    portals.push({
+        x:canvas.width,
+        y:120 + Math.random()*180,
+        r:30,
+        speed:7,
+        type:type
+    });
 }
 
-document.addEventListener("keydown", e => {
-    if (e.code === "Space") jump();
-});
+setInterval(()=>{
+    if(!gameOver){
+        createSpikeStack();
+    }
+},1200);
 
-document.addEventListener("mousedown", jump);
+setInterval(()=>{
+    if(!gameOver){
+        createPortal();
+    }
+},4500);
 
-function collide(a, b) {
-    return (
-        a.x < b.x + b.w &&
-        a.x + a.w > b.x &&
-        a.y < b.y + b.h &&
-        a.y + a.h > b.y
-    );
+function invertGravity(){
+
+    player.gravityDir *= -1;
+
+    document.getElementById("gravity").innerText =
+        player.gravityDir===1 ?
+        "중력: 아래 ↓" :
+        "중력: 위 ↑";
+
+    player.vy *= -0.3;
 }
 
-function restart() {
-    obstacles.length = 0;
+function setMode(mode){
+
+    player.mode = mode;
+
+    document.getElementById("mode").innerText =
+        mode==="cube" ? "모드: 큐브" : "모드: 공";
+}
+
+function restart(){
+
     score = 0;
     gameOver = false;
 
-    player.x = 100;
-    player.y = 330;
+    obstacles.length = 0;
+    portals.length = 0;
+
+    player.gravityDir = 1;
+    player.mode = "cube";
+
+    player.x = 120;
+    player.y = groundY-player.h;
     player.vy = 0;
+
+    document.getElementById("gravity").innerText =
+        "중력: 아래 ↓";
+
+    document.getElementById("mode").innerText =
+        "모드: 큐브";
 }
 
-function update() {
-    if (gameOver) return;
+function rectCollide(ax,ay,aw,ah,bx,by,bw,bh){
+
+    return (
+        ax < bx+bw &&
+        ax+aw > bx &&
+        ay < by+bh &&
+        ay+ah > by
+    );
+}
+
+function portalHit(p){
+
+    const px = player.x + player.w/2;
+    const py = player.y + player.h/2;
+
+    const dx = px - p.x;
+    const dy = py - p.y;
+
+    return Math.sqrt(dx*dx + dy*dy) < p.r + 18;
+}
+
+function update(){
+
+    if(gameOver) return;
 
     score++;
-    document.getElementById("score").innerText = "점수: " + score;
 
-    // player physics
-    player.vy += player.gravity;
+    document.getElementById("score").innerText =
+        "점수: " + score;
+
+    // physics
+    player.vy += player.gravity * player.gravityDir;
     player.y += player.vy;
 
-    if (player.y >= groundY - player.h) {
-        player.y = groundY - player.h;
-        player.vy = 0;
-        player.grounded = true;
-        player.rotation = 0;
-    } else {
-        player.rotation += 0.15;
+    if(player.gravityDir===1){
+
+        if(player.y >= groundY-player.h){
+
+            player.y = groundY-player.h;
+            player.vy = 0;
+            player.grounded = true;
+
+            if(player.mode==="cube"){
+                player.rotation = 0;
+            }
+        }
+
+    }else{
+
+        if(player.y <= 0){
+
+            player.y = 0;
+            player.vy = 0;
+            player.grounded = true;
+
+            if(player.mode==="cube"){
+                player.rotation = 0;
+            }
+        }
+    }
+
+    if(!player.grounded){
+
+        player.rotation += 0.2 * player.gravityDir;
     }
 
     // obstacles
-    for (let i = obstacles.length - 1; i >= 0; i--) {
+    for(let i=obstacles.length-1;i>=0;i--){
+
         const ob = obstacles[i];
+
         ob.x -= ob.speed;
 
-        if (collide(player, ob)) {
-            gameOver = true;
+        for(let j=0;j<ob.layers;j++){
+
+            let spikeY;
+
+            if(ob.upside){
+
+                spikeY = j*ob.size;
+
+            }else{
+
+                spikeY = groundY - ob.size*(j+1);
+            }
+
+            if(rectCollide(
+                player.x,
+                player.y,
+                player.w,
+                player.h,
+                ob.x,
+                spikeY,
+                ob.size,
+                ob.size
+            )){
+                gameOver = true;
+            }
         }
 
-        if (ob.x + ob.w < 0) {
-            obstacles.splice(i, 1);
+        if(ob.x + ob.size < 0){
+            obstacles.splice(i,1);
+        }
+    }
+
+    // portals
+    for(let i=portals.length-1;i>=0;i--){
+
+        const p = portals[i];
+
+        p.x -= p.speed;
+
+        if(portalHit(p)){
+
+            if(p.type==="gravity"){
+
+                invertGravity();
+
+            }else if(p.type==="ball"){
+
+                if(player.mode==="cube"){
+                    setMode("ball");
+                }else{
+                    setMode("cube");
+                }
+            }
+
+            portals.splice(i,1);
+        }
+
+        if(p.x + p.r < 0){
+            portals.splice(i,1);
         }
     }
 }
 
-function drawPlayer() {
+function drawPlayer(){
+
     ctx.save();
 
-    ctx.translate(player.x + player.w/2, player.y + player.h/2);
+    ctx.translate(
+        player.x + player.w/2,
+        player.y + player.h/2
+    );
+
     ctx.rotate(player.rotation);
 
-    ctx.fillStyle = "#00e5ff";
-    ctx.fillRect(-player.w/2, -player.h/2, player.w, player.h);
+    if(player.mode==="cube"){
 
-    ctx.fillStyle = "white";
-    ctx.fillRect(5, -8, 6, 6);
+        ctx.fillStyle="#00e5ff";
+
+        ctx.fillRect(
+            -player.w/2,
+            -player.h/2,
+            player.w,
+            player.h
+        );
+
+        ctx.fillStyle="white";
+        ctx.fillRect(6,-8,6,6);
+
+    }else{
+
+        ctx.fillStyle="#ffaa00";
+
+        ctx.beginPath();
+        ctx.arc(0,0,20,0,Math.PI*2);
+        ctx.fill();
+
+        ctx.fillStyle="white";
+
+        ctx.beginPath();
+        ctx.arc(6,-5,4,0,Math.PI*2);
+        ctx.fill();
+    }
 
     ctx.restore();
 }
 
-function draw() {
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
+function drawSpikes(){
+
+    ctx.fillStyle="#ff4040";
+
+    obstacles.forEach(ob=>{
+
+        for(let j=0;j<ob.layers;j++){
+
+            let spikeY;
+
+            if(ob.upside){
+
+                spikeY = j*ob.size;
+
+                ctx.beginPath();
+                ctx.moveTo(ob.x,0+spikeY);
+                ctx.lineTo(ob.x+ob.size/2,ob.size+spikeY);
+                ctx.lineTo(ob.x+ob.size,0+spikeY);
+
+            }else{
+
+                spikeY = groundY - ob.size*(j+1);
+
+                ctx.beginPath();
+                ctx.moveTo(ob.x,spikeY+ob.size);
+                ctx.lineTo(ob.x+ob.size/2,spikeY);
+                ctx.lineTo(ob.x+ob.size,spikeY+ob.size);
+            }
+
+            ctx.closePath();
+            ctx.fill();
+        }
+    });
+}
+
+function drawPortals(){
+
+    portals.forEach(p=>{
+
+        ctx.lineWidth = 7;
+
+        ctx.beginPath();
+        ctx.arc(p.x,p.y,p.r,0,Math.PI*2);
+
+        if(p.type==="gravity"){
+            ctx.strokeStyle="#ff00ff";
+        }else{
+            ctx.strokeStyle="#ffaa00";
+        }
+
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.arc(p.x,p.y,p.r-12,0,Math.PI*2);
+
+        if(p.type==="gravity"){
+            ctx.strokeStyle="#00ffff";
+        }else{
+            ctx.strokeStyle="#ffffff";
+        }
+
+        ctx.stroke();
+    });
+}
+
+function draw(){
+
+    ctx.clearRect(0,0,canvas.width,canvas.height);
 
     // stars
-    for (let i = 0; i < 40; i++) {
-        ctx.fillStyle = "white";
-        ctx.fillRect((i * 97) % canvas.width, (i * 53) % 250, 2, 2);
+    for(let i=0;i<80;i++){
+
+        ctx.fillStyle="white";
+
+        ctx.fillRect(
+            (i*137)%canvas.width,
+            (i*79)%350,
+            2,
+            2
+        );
     }
 
     // ground
-    ctx.fillStyle = "#2cff72";
-    ctx.fillRect(0, groundY, canvas.width, canvas.height-groundY);
+    ctx.fillStyle="#2cff72";
+    ctx.fillRect(
+        0,
+        groundY,
+        canvas.width,
+        canvas.height-groundY
+    );
 
-    // obstacles
-    ctx.fillStyle = "#ff3c3c";
+    // ceiling
+    ctx.fillRect(0,0,canvas.width,6);
 
-    obstacles.forEach(ob => {
-        ctx.beginPath();
-        ctx.moveTo(ob.x, ob.y + ob.h);
-        ctx.lineTo(ob.x + ob.w/2, ob.y);
-        ctx.lineTo(ob.x + ob.w, ob.y + ob.h);
-        ctx.closePath();
-        ctx.fill();
-    });
-
+    drawSpikes();
+    drawPortals();
     drawPlayer();
 
-    if (gameOver) {
-        ctx.fillStyle = "rgba(0,0,0,0.6)";
+    if(gameOver){
+
+        ctx.fillStyle="rgba(0,0,0,0.7)";
         ctx.fillRect(0,0,canvas.width,canvas.height);
 
-        ctx.fillStyle = "white";
-        ctx.font = "48px Arial";
-        ctx.textAlign = "center";
-        ctx.fillText("GAME OVER", canvas.width/2, 180);
+        ctx.fillStyle="white";
+        ctx.textAlign="center";
 
-        ctx.font = "28px Arial";
-        ctx.fillText("최종 점수: " + score, canvas.width/2, 240);
+        ctx.font="60px Arial";
+        ctx.fillText(
+            "GAME OVER",
+            canvas.width/2,
+            200
+        );
 
-        ctx.font = "20px Arial";
-        ctx.fillText("클릭하거나 스페이스바를 눌러 다시 시작", canvas.width/2, 300);
+        ctx.font="30px Arial";
+        ctx.fillText(
+            "점수: " + score,
+            canvas.width/2,
+            260
+        );
+
+        ctx.font="24px Arial";
+        ctx.fillText(
+            "클릭 또는 스페이스바로 재시작",
+            canvas.width/2,
+            320
+        );
     }
 }
 
-function loop() {
+function loop(){
+
     update();
     draw();
+
     requestAnimationFrame(loop);
 }
 
 loop();
+
 </script>
 
 </body>
